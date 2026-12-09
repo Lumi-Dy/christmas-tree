@@ -1,14 +1,15 @@
 /**
  * Main Application Controller (ES Module)
- * Orchestrates Three.js ChristmasTreeScene, Last Christmas HolidayAudioEngine,
- * handwritten SVG calligraphy, 3D cover tilt, audio visualizer, and player controls.
+ * Orchestrates 3D Vinyl Music Box ChristmasTreeScene, Last Christmas HolidayAudioEngine,
+ * handwritten SVG calligraphy, Apple Liquid Glass interactive sheen, popover tracklist sheet,
+ * tonearm + platter playback sync, and audio visualizer.
  */
 import { HolidayAudioEngine } from './audio.js';
 import { ChristmasTreeScene } from './scene.js';
 
 const body = document.body;
+const stageViewport = document.getElementById('stageViewport');
 const sceneCanvas = document.getElementById('sceneCanvas');
-const coverCard = document.getElementById('coverCard');
 const audioUnlockToast = document.getElementById('audioUnlockToast');
 const introHint = document.getElementById('introHint');
 
@@ -16,7 +17,11 @@ const introHint = document.getElementById('introHint');
 const calligraphyLayer = document.getElementById('calligraphyLayer');
 const handwriteRevealRect = document.getElementById('handwriteRevealRect');
 
-// Player UI elements
+// Apple Liquid Glass Player elements
+const applePlayer = document.getElementById('applePlayer');
+const liquidSheen = applePlayer.querySelector('.liquid-sheen');
+const tracklistSheet = document.getElementById('tracklistSheet');
+const queueBtn = document.getElementById('queueBtn');
 const playbackStateLabel = document.getElementById('playbackStateLabel');
 const trackTitleEl = document.getElementById('trackTitle');
 const trackSubtitleEl = document.getElementById('trackSubtitle');
@@ -43,7 +48,8 @@ const tracklistEl = document.getElementById('tracklist');
 const snowToggleBtn = document.getElementById('snowToggleBtn');
 const snowModeText = document.getElementById('snowModeText');
 const replayBtn = document.getElementById('replayBtn');
-const expandCoverBtn = document.getElementById('expandCoverBtn');
+const cleanModeBtn = document.getElementById('cleanModeBtn');
+const cleanModeText = document.getElementById('cleanModeText');
 
 // State
 const audio = new HolidayAudioEngine();
@@ -93,7 +99,7 @@ function startCalligraphy() {
 }
 
 // =========================================================
-// THREE.JS SCENE TIMELINE SETUP
+// 3D VINYL MUSIC BOX SCENE SETUP
 // =========================================================
 const scene = new ChristmasTreeScene(sceneCanvas, {
   onBoxOpen() {
@@ -126,7 +132,7 @@ const scene = new ChristmasTreeScene(sceneCanvas, {
 });
 
 // =========================================================
-// AUDIO UNLOCKING & PLAYBACK STATE SYNC
+// AUDIO UNLOCKING & PLAYBACK STATE SYNC (WITH 3D TONEARM!)
 // =========================================================
 async function ensureAudioUnlocked(autoPlayIfReady = true) {
   const ok = await audio.unlock();
@@ -149,9 +155,10 @@ audio.onUnlock = () => {
 
 audio.onPlayStateChange = (playing) => {
   body.classList.toggle('is-playing', playing);
+  scene.setPlaying(playing);
   iconPlay.style.display = playing ? 'none' : 'block';
   iconPause.style.display = playing ? 'block' : 'none';
-  playbackStateLabel.textContent = playing ? 'NOW PLAYING' : 'PAUSED';
+  playbackStateLabel.textContent = playing ? 'PLAYING' : 'PAUSED';
   renderTracklist();
 };
 
@@ -202,9 +209,9 @@ function renderTracklist() {
 }
 
 // =========================================================
-// REAL-TIME AUDIO VISUALIZER & PROGRESS UI LOOP
+// LIVE LIQUID GLASS WAVEFORM VISUALIZER & PROGRESS LOOP
 // =========================================================
-const BAR_COUNT = 32;
+const BAR_COUNT = 16;
 const smoothBars = new Float32Array(BAR_COUNT);
 
 function uiLoop(now) {
@@ -225,30 +232,29 @@ function uiLoop(now) {
   const vh = visualizerCanvas.height;
   visCtx.clearRect(0, 0, vw, vh);
 
-  const gap = 4;
+  const gap = 3.5;
   const barW = (vw - gap * (BAR_COUNT - 1)) / BAR_COUNT;
   const tSec = now * 0.001;
 
   for (let i = 0; i < BAR_COUNT; i++) {
-    const idle = 0.08 + 0.05 * Math.sin(tSec * 2.2 + i * 0.35);
+    const idle = 0.14 + 0.06 * Math.sin(tSec * 2.3 + i * 0.48);
     const target = audio.isPlaying
-      ? Math.max(0.1, Math.pow(bins[i], 0.85) * 0.92 + idle * 0.45)
+      ? Math.max(0.16, Math.pow(bins[i], 0.85) * 0.94 + idle * 0.4)
       : idle;
-    smoothBars[i] += (target - smoothBars[i]) * 0.22;
+    smoothBars[i] += (target - smoothBars[i]) * 0.24;
 
-    const h = Math.max(4, smoothBars[i] * (vh - 8));
+    const h = Math.max(4, smoothBars[i] * (vh - 4));
     const x = i * (barW + gap);
     const y = (vh - h) * 0.5;
 
     const grad = visCtx.createLinearGradient(x, y, x, y + h);
-    grad.addColorStop(0, 'rgba(255, 245, 214, 0.95)');
-    grad.addColorStop(0.5, 'rgba(245, 198, 96, 0.85)');
-    grad.addColorStop(1, 'rgba(208, 128, 48, 0.72)');
+    grad.addColorStop(0, 'rgba(255, 252, 240, 0.96)');
+    grad.addColorStop(0.55, 'rgba(255, 224, 148, 0.9)');
+    grad.addColorStop(1, 'rgba(240, 186, 86, 0.78)');
 
     visCtx.fillStyle = grad;
     visCtx.beginPath();
-    const r = Math.min(3, barW * 0.5, h * 0.5);
-    visCtx.roundRect(x, y, barW, h, r);
+    visCtx.roundRect(x, y, barW, h, barW * 0.5);
     visCtx.fill();
   }
 
@@ -256,48 +262,71 @@ function uiLoop(now) {
 }
 
 // =========================================================
-// INTERACTIONS & EVENT HANDLERS
+// INTERACTIONS: 3D STAGE, FBO FORCE FIELD & LIQUID GLASS SHEEN
 // =========================================================
 audioUnlockToast.addEventListener('click', () => {
   ensureAudioUnlocked(true);
   scene.triggerImmediateOpen();
 });
 
-coverCard.addEventListener('click', (e) => {
-  if (e.target.closest('.cover-action-btn')) return;
+stageViewport.addEventListener('click', () => {
   ensureAudioUnlocked(true);
   if (body.classList.contains('mode-stage')) {
     scene.triggerImmediateOpen();
   }
+  // Close tracklist sheet if clicking outside on the 3D stage
+  if (tracklistSheet.classList.contains('open')) {
+    setTracklistOpen(false);
+  }
 });
 
 let lastSparkleTime = 0;
-coverCard.addEventListener('pointermove', (e) => {
-  const rect = coverCard.getBoundingClientRect();
+stageViewport.addEventListener('pointermove', (e) => {
+  const rect = stageViewport.getBoundingClientRect();
   const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
   const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
   scene.setPointer(nx, ny, true);
 
-  if (body.classList.contains('mode-album') && !body.classList.contains('mode-expanded')) {
-    const rotY = nx * 6.5;
-    const rotX = -ny * 6.5;
-    coverCard.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
-  } else {
-    coverCard.style.transform = '';
-  }
-
   const now = performance.now();
-  if (now - lastSparkleTime > 45) {
+  if (now - lastSparkleTime > 48) {
     lastSparkleTime = now;
     scene.spawnCursorSparkle(e.clientX, e.clientY);
   }
 });
 
-coverCard.addEventListener('pointerleave', () => {
+stageViewport.addEventListener('pointerleave', () => {
   scene.setPointer(0, 0, false);
-  coverCard.style.transform = '';
 });
 
+// Cursor-following specular refraction sheen isolated to .liquid-sheen (zero subtree style invalidation)
+applePlayer.addEventListener('pointermove', (e) => {
+  if (!liquidSheen) return;
+  const rect = applePlayer.getBoundingClientRect();
+  const mx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+  const my = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+  liquidSheen.style.setProperty('--mx', `${mx.toFixed(1)}%`);
+  liquidSheen.style.setProperty('--my', `${my.toFixed(1)}%`);
+});
+
+applePlayer.addEventListener('pointerleave', () => {
+  if (!liquidSheen) return;
+  liquidSheen.style.setProperty('--mx', '50%');
+  liquidSheen.style.setProperty('--my', '12%');
+});
+
+// Tracklist Sheet Popover
+function setTracklistOpen(open) {
+  tracklistSheet.classList.toggle('open', open);
+  tracklistSheet.setAttribute('aria-hidden', String(!open));
+  queueBtn.classList.toggle('active', open);
+}
+
+queueBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setTracklistOpen(!tracklistSheet.classList.contains('open'));
+});
+
+// Transport & Player Controls
 playPauseBtn.addEventListener('click', async () => {
   await ensureAudioUnlocked(false);
   audio.togglePlay();
@@ -334,7 +363,8 @@ volumeSlider.addEventListener('input', (e) => {
   }
 });
 
-likeBtn.addEventListener('click', () => {
+likeBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
   const id = audio.getCurrentTrack().id;
   if (likedTracks.has(id)) likedTracks.delete(id);
   else likedTracks.add(id);
@@ -353,6 +383,7 @@ function seekFromPointer(clientX) {
 
 progressTrack.addEventListener('pointerdown', (e) => {
   isSeeking = true;
+  progressTrack.classList.add('seeking');
   progressTrack.setPointerCapture(e.pointerId);
   seekFromPointer(e.clientX);
 });
@@ -365,9 +396,11 @@ progressTrack.addEventListener('pointermove', (e) => {
 progressTrack.addEventListener('pointerup', (e) => {
   if (!isSeeking) return;
   isSeeking = false;
+  progressTrack.classList.remove('seeking');
   progressTrack.releasePointerCapture(e.pointerId);
 });
 
+// Top HUD controls
 snowToggleBtn.addEventListener('click', () => {
   snowCycleIdx = (snowCycleIdx + 1) % SNOW_MODES.length;
   const mode = SNOW_MODES[snowCycleIdx];
@@ -376,23 +409,28 @@ snowToggleBtn.addEventListener('click', () => {
   snowToggleBtn.classList.toggle('active', mode.active);
 });
 
-expandCoverBtn.addEventListener('click', () => {
-  body.classList.toggle('mode-expanded');
-  coverCard.style.transform = '';
+cleanModeBtn.addEventListener('click', () => {
+  const isClean = body.classList.toggle('mode-clean');
+  cleanModeBtn.classList.toggle('active', isClean);
+  cleanModeText.textContent = isClean ? '显示' : '纯净';
+  if (isClean) setTracklistOpen(false);
 });
 
 function replaySequence() {
   shouldAutoStartMusic = false;
-  body.classList.remove('mode-album', 'mode-expanded');
+  setTracklistOpen(false);
+  body.classList.remove('mode-album', 'mode-clean');
   body.classList.add('mode-stage');
-  coverCard.style.transform = '';
+  cleanModeBtn.classList.remove('active');
+  cleanModeText.textContent = '纯净';
   introHint.classList.remove('hidden');
   resetCalligraphy();
   if (audio.isPlaying) {
     audio.pause();
     audio.seek(0);
   }
-  playbackStateLabel.textContent = 'READY TO PLAY';
+  scene.setPlaying(false);
+  playbackStateLabel.textContent = 'MUSIC BOX';
   scene.replay();
 }
 
@@ -412,15 +450,22 @@ window.addEventListener('keydown', (e) => {
     ensureAudioUnlocked(false).then(() => audio.nextTrack());
   } else if (e.code === 'ArrowLeft') {
     ensureAudioUnlocked(false).then(() => audio.prevTrack());
-  } else if (e.code === 'Escape' && body.classList.contains('mode-expanded')) {
-    body.classList.remove('mode-expanded');
+  } else if (e.code === 'Escape') {
+    if (tracklistSheet.classList.contains('open')) {
+      setTracklistOpen(false);
+    } else if (body.classList.contains('mode-clean')) {
+      body.classList.remove('mode-clean');
+      cleanModeBtn.classList.remove('active');
+      cleanModeText.textContent = '纯净';
+    }
   }
 });
 
+// Global audio unlock on non-player clicks so Play button never double-toggles
 window.addEventListener(
   'pointerdown',
   (e) => {
-    if (e.target && e.target.closest('.player-panel')) return;
+    if (e.target && e.target.closest('.player-dock-wrap, .top-hud')) return;
     if (!audio.unlocked) {
       ensureAudioUnlocked(true);
     }

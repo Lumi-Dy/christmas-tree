@@ -1,15 +1,11 @@
 /**
- * ChristmasTreeScene (Three.js + WebGL2 FBO GPGPU + Studio HDRI + Crystalline Snow)
- * ~35,000+ ultra-fine GPU particles:
- *  - 25,600 WebGL2 Ping-Pong FBO GPGPU fluid pine-needle stardust particles
- *    (3D Curl-Noise vortex, spring coalescing, interactive 3D pointer force field & audio ripples)
- *  - Procedural Studio HDRI (PMREMGenerator) lighting for blown-glass baubles & satin gold
- *  - Rounded Velvet Crimson Gift Box (RoundedBoxGeometry + physical sheen + 3D spline satin bow)
- *  - Subtle Fresnel Deep-Spruce Inner Volumetric Tree Core
- *  - 3,800 fine golden spiral stardust ribbon particles + 720 physics micro-sparks
- *  - 280 jewel-like multi-color fairy lights + 32 clearcoat blown-glass ornaments
- *  - Sculpted crystalline 3D Bethlehem Topper Star + golden shockwave burst
- *  - 2,400 rotating 6-fold crystalline snowflakes with optical depth-of-field bokeh
+ * ChristmasTreeScene (Three.js + WebGL2 FBO GPGPU + 3D Spinning Vinyl Music Box)
+ * - Boutique luxury gift boxes (beveled velvet/lacquer, gold collar/base trim, 6-loop 3D spline satin bows,
+ *   flowing silk tails & gift charms): 1 opening hero box + 16 hanging tree boxes + 5 base boxes
+ * - 3D Spinning Vinyl Music Box Turntable: glossy 12" vinyl disc with micro-grooves & crimson-gold label,
+ *   brushed champagne-gold plinth, and animated metallic tonearm synced to playback!
+ * - 25,600 WebGL2 Ping-Pong FBO GPGPU fluid pine-needle particles + 3,800 spiral ribbon + 280 jewel fairy lights
+ *   + 32 blown-glass clearcoat baubles + 2,400 6-fold crystalline DOF bokeh snowflakes
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -31,12 +27,13 @@ const TIMELINE = {
   LIGHTS_DURATION: 1.9,
   SNOW_START: 6.35,
   CALLIGRAPHY_START: 7.45,
-  ALBUM_MORPH: 9.6,
+  ALBUM_MORPH: 9.4,
 };
 
-const TREE_BASE_Y = -1.72;
-const TREE_TOP_Y = 2.16;
-const TREE_MAX_R = 1.62;
+const TREE_BASE_Y = -1.52;
+const TREE_TOP_Y = 2.28;
+const TREE_MAX_R = 1.58;
+const PLATTER_Y = TREE_BASE_Y - 0.24;
 const SPIRAL_TURNS = 6.5;
 
 function clamp(v, min, max) {
@@ -147,22 +144,157 @@ function createFlareTexture() {
 }
 
 /**
- * Generates a procedural holiday studio HDRI environment map via PMREMGenerator
- * (warm champagne softbox + cool moonlight rim + ruby accent) for crisp specular
- * reflections on blown-glass baubles, satin gold ribbons, and the crystal star.
+ * Generates a crisp 1024x1024 procedural 12" Vinyl Record texture with:
+ * - Deep obsidian lacquer base + fine concentric micro-grooves + 3 track divider bands
+ * - Subtle anisotropic specular reflection wedges (champagne gold + cool winter blue)
+ * - Sculpted crimson velvet & gold center record label ("LAST CHRISTMAS · 33⅓ RPM")
  */
+function createVinylRecordTextures() {
+  const size = 1024;
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+  const maxR = size * 0.49;
+
+  // Color map
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#07090f';
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle base vinyl radial gradient
+  const baseGrad = ctx.createRadialGradient(cx, cy, maxR * 0.34, cx, cy, maxR);
+  baseGrad.addColorStop(0, '#161b26');
+  baseGrad.addColorStop(0.45, '#0c0f18');
+  baseGrad.addColorStop(0.85, '#131722');
+  baseGrad.addColorStop(1, '#090b12');
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, maxR, 0, TAU);
+  ctx.fill();
+
+  // Concentric fine grooves + 3 musical track divider bands
+  for (let r = maxR * 0.37; r < maxR * 0.975; r += 2.3) {
+    const norm = (r - maxR * 0.37) / (maxR * 0.605);
+    const isBandGap =
+      Math.abs(norm - 0.33) < 0.012 ||
+      Math.abs(norm - 0.66) < 0.012;
+    ctx.strokeStyle = isBandGap
+      ? 'rgba(255, 240, 200, 0.14)'
+      : `rgba(255, 246, 224, ${(0.03 + 0.038 * Math.sin(r * 0.85)).toFixed(3)})`;
+    ctx.lineWidth = isBandGap ? 1.5 : 0.9;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.stroke();
+  }
+
+  // Anisotropic dual specular light wedges on the vinyl grooves
+  ctx.save();
+  ctx.translate(cx, cy);
+  const sheen = ctx.createConicGradient(0.3, 0, 0);
+  sheen.addColorStop(0.0, 'rgba(255, 232, 178, 0.0)');
+  sheen.addColorStop(0.09, 'rgba(255, 228, 168, 0.22)');
+  sheen.addColorStop(0.16, 'rgba(130, 212, 255, 0.12)');
+  sheen.addColorStop(0.25, 'rgba(255, 232, 178, 0.0)');
+  sheen.addColorStop(0.5, 'rgba(255, 232, 178, 0.0)');
+  sheen.addColorStop(0.59, 'rgba(255, 226, 162, 0.2)');
+  sheen.addColorStop(0.67, 'rgba(130, 212, 255, 0.1)');
+  sheen.addColorStop(0.76, 'rgba(255, 232, 178, 0.0)');
+  sheen.addColorStop(1.0, 'rgba(255, 232, 178, 0.0)');
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.arc(0, 0, maxR * 0.97, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+
+  // Outer fine champagne-gold rim accent
+  ctx.strokeStyle = 'rgba(245, 202, 112, 0.42)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, maxR * 0.985, 0, TAU);
+  ctx.stroke();
+
+  // Center Crimson Velvet & Gold Record Label
+  const labelR = maxR * 0.355;
+  const labelGrad = ctx.createRadialGradient(cx - 24, cy - 24, 8, cx, cy, labelR);
+  labelGrad.addColorStop(0, '#b92646');
+  labelGrad.addColorStop(0.6, '#751228');
+  labelGrad.addColorStop(1, '#440917');
+  ctx.fillStyle = labelGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, labelR, 0, TAU);
+  ctx.fill();
+
+  // Gold double hairline ring on label
+  ctx.strokeStyle = '#f4cb70';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, labelR - 5, 0, TAU);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 232, 176, 0.48)';
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, labelR - 18, 0, TAU);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Crisp metallic gold typography on center label
+  ctx.fillStyle = '#fff0c4';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 22px Georgia, serif';
+  ctx.fillText('LAST CHRISTMAS', cx, cy - labelR * 0.46);
+  ctx.font = '500 13px -apple-system, sans-serif';
+  ctx.fillStyle = 'rgba(255, 236, 192, 0.8)';
+  ctx.fillText('HOLIDAY MUSIC BOX · 2026', cx, cy + labelR * 0.46);
+  ctx.font = '600 11px -apple-system, sans-serif';
+  ctx.fillText('SIDE A  ·  33⅓ RPM  ·  STEREO', cx, cy + labelR * 0.64);
+
+  const colorMap = new THREE.CanvasTexture(c);
+  colorMap.colorSpace = THREE.SRGBColorSpace;
+  colorMap.anisotropy = 8;
+
+  // Roughness map (grooves subtly rougher than glossy divider bands)
+  const rc = document.createElement('canvas');
+  rc.width = 512;
+  rc.height = 512;
+  const rctx = rc.getContext('2d');
+  rctx.fillStyle = '#383838';
+  rctx.fillRect(0, 0, 512, 512);
+  for (let r = 95; r < 248; r += 2) {
+    const shade = 48 + Math.round(32 * (0.5 + 0.5 * Math.sin(r * 1.4)));
+    rctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+    rctx.lineWidth = 1;
+    rctx.beginPath();
+    rctx.arc(256, 256, r, 0, TAU);
+    rctx.stroke();
+  }
+  rctx.fillStyle = '#707070';
+  rctx.beginPath();
+  rctx.arc(256, 256, 90, 0, TAU);
+  rctx.fill();
+
+  const roughMap = new THREE.CanvasTexture(rc);
+  roughMap.anisotropy = 4;
+
+  return { colorMap, roughMap };
+}
+
 function buildHolidayStudioEnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color('#071022');
-
   const panelGeo = new THREE.PlaneGeometry(1, 1);
 
   const warmKey = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 2.9, 1.8), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(3.8, 3.0, 1.9), side: THREE.DoubleSide })
   );
   warmKey.position.set(4.5, 5.2, 4.0);
   warmKey.scale.set(6, 4, 1);
@@ -171,25 +303,25 @@ function buildHolidayStudioEnvironment(renderer) {
 
   const coolRim = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.4, 3.3), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 2.5, 3.5), side: THREE.DoubleSide })
   );
-  coolRim.position.set(-5.5, 2.5, -3.5);
+  coolRim.position.set(-5.5, 2.8, -3.5);
   coolRim.scale.set(6, 5, 1);
   coolRim.lookAt(0, 0, 0);
   envScene.add(coolRim);
 
   const rubyAccent = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.7, 1.05), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.72, 1.1), side: THREE.DoubleSide })
   );
-  rubyAccent.position.set(4.0, -1.8, -4.2);
+  rubyAccent.position.set(4.0, -1.5, -4.2);
   rubyAccent.scale.set(4.5, 3.5, 1);
   rubyAccent.lookAt(0, 0, 0);
   envScene.add(rubyAccent);
 
   const overheadRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.6, 2.8, 32),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 2.4, 1.7), side: THREE.DoubleSide })
+    new THREE.RingGeometry(1.6, 2.9, 32),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(3.0, 2.5, 1.8), side: THREE.DoubleSide })
   );
   overheadRing.position.set(0, 6.2, 0);
   overheadRing.rotation.x = Math.PI / 2;
@@ -200,6 +332,318 @@ function buildHolidayStudioEnvironment(renderer) {
   panelGeo.dispose();
   overheadRing.geometry.dispose();
   return envRT.texture;
+}
+
+/**
+ * Curated Boutique Luxury Gift Box Palettes
+ */
+function createGiftBoxPalettes() {
+  const goldRibbon = new THREE.MeshPhysicalMaterial({
+    color: '#f5cc72',
+    roughness: 0.16,
+    metalness: 0.9,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.1,
+    emissive: '#6e450c',
+    emissiveIntensity: 0.22,
+    envMapIntensity: 1.65,
+  });
+
+  const roseGoldRibbon = new THREE.MeshPhysicalMaterial({
+    color: '#f2a4ba',
+    roughness: 0.18,
+    metalness: 0.86,
+    clearcoat: 0.9,
+    emissive: '#591a2e',
+    emissiveIntensity: 0.2,
+    envMapIntensity: 1.55,
+  });
+
+  const rubyRibbon = new THREE.MeshPhysicalMaterial({
+    color: '#c92246',
+    roughness: 0.26,
+    metalness: 0.35,
+    clearcoat: 0.85,
+    sheen: 0.8,
+    sheenColor: new THREE.Color('#ff8aa2'),
+    emissive: '#3d0614',
+    emissiveIntensity: 0.25,
+    envMapIntensity: 1.3,
+  });
+
+  const trimGold = new THREE.MeshPhysicalMaterial({
+    color: '#fae09e',
+    roughness: 0.14,
+    metalness: 0.96,
+    clearcoat: 1.0,
+    envMapIntensity: 1.8,
+  });
+
+  return {
+    trimGold,
+    sets: [
+      {
+        name: 'crimson',
+        body: new THREE.MeshPhysicalMaterial({
+          color: '#a31736',
+          roughness: 0.56,
+          metalness: 0.08,
+          sheen: 1.0,
+          sheenRoughness: 0.48,
+          sheenColor: new THREE.Color('#ff7e9d'),
+          clearcoat: 0.22,
+          emissive: '#330611',
+          emissiveIntensity: 0.32,
+          envMapIntensity: 1.0,
+        }),
+        ribbon: goldRibbon,
+      },
+      {
+        name: 'emerald',
+        body: new THREE.MeshPhysicalMaterial({
+          color: '#0e614a',
+          roughness: 0.48,
+          metalness: 0.14,
+          sheen: 1.0,
+          sheenRoughness: 0.45,
+          sheenColor: new THREE.Color('#6ef0c8'),
+          clearcoat: 0.32,
+          emissive: '#05261e',
+          emissiveIntensity: 0.34,
+          envMapIntensity: 1.15,
+        }),
+        ribbon: goldRibbon,
+      },
+      {
+        name: 'ivory',
+        body: new THREE.MeshPhysicalMaterial({
+          color: '#f2eadc',
+          roughness: 0.32,
+          metalness: 0.08,
+          sheen: 0.7,
+          sheenColor: new THREE.Color('#ffffff'),
+          clearcoat: 0.65,
+          emissive: '#2c2419',
+          emissiveIntensity: 0.18,
+          envMapIntensity: 1.3,
+        }),
+        ribbon: roseGoldRibbon,
+      },
+      {
+        name: 'sapphire',
+        body: new THREE.MeshPhysicalMaterial({
+          color: '#193d75',
+          roughness: 0.44,
+          metalness: 0.2,
+          sheen: 1.0,
+          sheenColor: new THREE.Color('#7ec2ff'),
+          clearcoat: 0.42,
+          emissive: '#081833',
+          emissiveIntensity: 0.34,
+          envMapIntensity: 1.25,
+        }),
+        ribbon: goldRibbon,
+      },
+      {
+        name: 'champagne',
+        body: new THREE.MeshPhysicalMaterial({
+          color: '#dfb054',
+          roughness: 0.24,
+          metalness: 0.76,
+          clearcoat: 0.85,
+          emissive: '#4d3108',
+          emissiveIntensity: 0.24,
+          envMapIntensity: 1.65,
+        }),
+        ribbon: rubyRibbon,
+      },
+    ],
+  };
+}
+
+/**
+ * Shared unit-dimension luxury boutique gift box geometries for fast instancing/reuse
+ */
+function createLuxuryGiftBoxMesh(paletteSet, trimGoldMat, opts = {}) {
+  const {
+    w = 0.86,
+    h = 0.68,
+    d = 0.86,
+    hinged = false,
+    hanging = false,
+    detailedBow = true,
+  } = opts;
+
+  const root = new THREE.Group();
+  const bodyMat = paletteSet.body;
+  const ribbonMat = paletteSet.ribbon;
+  const bevel = Math.min(w, h, d) * 0.075;
+
+  // 1. Beveled velvet/lacquer box body
+  const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, bevel), bodyMat);
+  root.add(body);
+
+  // 2. Refined metallic gold base plinth & seam lip collar
+  const baseTrim = new THREE.Mesh(
+    new RoundedBoxGeometry(w + 0.028, h * 0.055, d + 0.028, 2, 0.008),
+    trimGoldMat
+  );
+  baseTrim.position.y = -h * 0.5 + h * 0.026;
+  root.add(baseTrim);
+
+  const lipCollar = new THREE.Mesh(
+    new RoundedBoxGeometry(w + 0.018, h * 0.04, d + 0.018, 2, 0.007),
+    trimGoldMat
+  );
+  lipCollar.position.y = h * 0.5 - h * 0.02;
+  root.add(lipCollar);
+
+  // 3. Satin cross ribbons hugging body
+  const ribThick = Math.min(w, d) * 0.165;
+  const ribA = new THREE.Mesh(
+    new RoundedBoxGeometry(ribThick, h + 0.012, d + 0.024, 3, 0.014),
+    ribbonMat
+  );
+  const ribB = new THREE.Mesh(
+    new RoundedBoxGeometry(w + 0.024, h + 0.012, ribThick, 3, 0.014),
+    ribbonMat
+  );
+  root.add(ribA, ribB);
+
+  // 4. Sculpted overhanging beveled lid (hinged for hero box, fixed for ornaments)
+  const lidW = w + 0.075;
+  const lidH = h * 0.245;
+  const lidD = d + 0.075;
+
+  let lidPivot = null;
+  const lidHolder = new THREE.Group();
+  if (hinged) {
+    lidPivot = new THREE.Group();
+    lidPivot.position.set(0, h * 0.5, -d * 0.5);
+    root.add(lidPivot);
+    lidHolder.position.set(0, lidH * 0.5, d * 0.5);
+    lidPivot.add(lidHolder);
+  } else {
+    lidHolder.position.set(0, h * 0.5 + lidH * 0.44, 0);
+    root.add(lidHolder);
+  }
+
+  const lidMesh = new THREE.Mesh(
+    new RoundedBoxGeometry(lidW, lidH, lidD, 4, bevel * 0.78),
+    bodyMat
+  );
+  lidHolder.add(lidMesh);
+
+  // Subtle metallic edge piping at lid lower rim
+  const lidPiping = new THREE.Mesh(
+    new RoundedBoxGeometry(lidW + 0.012, lidH * 0.16, lidD + 0.012, 2, 0.006),
+    trimGoldMat
+  );
+  lidPiping.position.y = -lidH * 0.38;
+  lidHolder.add(lidPiping);
+
+  // Ribbons across lid
+  lidHolder.add(
+    new THREE.Mesh(new RoundedBoxGeometry(ribThick * 1.04, lidH + 0.015, lidD + 0.018, 3, 0.012), ribbonMat)
+  );
+  lidHolder.add(
+    new THREE.Mesh(new RoundedBoxGeometry(lidW + 0.018, lidH + 0.015, ribThick * 1.04, 3, 0.012), ribbonMat)
+  );
+
+  // 5. Boutique 6-Loop Double-Tier 3D Spline Satin Bow + Curving Silk Tails + Gift Tag Charm
+  const bowY = lidH * 0.5 + 0.008;
+  const scaleBow = Math.min(w, d);
+
+  // 4 plump outer satin loops
+  const outerAngles = [Math.PI * 0.2, Math.PI * 0.8, Math.PI * 1.2, Math.PI * 1.8];
+  for (const ang of outerAngles) {
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, bowY + 0.01, 0),
+      new THREE.Vector3(ca * 0.16 * scaleBow, bowY + 0.22 * scaleBow, sa * 0.16 * scaleBow),
+      new THREE.Vector3(ca * 0.34 * scaleBow, bowY + 0.15 * scaleBow, sa * 0.34 * scaleBow),
+      new THREE.Vector3(ca * 0.22 * scaleBow, bowY + 0.02 * scaleBow, sa * 0.22 * scaleBow),
+      new THREE.Vector3(0, bowY + 0.01, 0),
+    ]);
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, detailedBow ? 22 : 14, 0.034 * scaleBow, detailedBow ? 10 : 7, false),
+      ribbonMat
+    );
+    lidHolder.add(tube);
+  }
+
+  // 2 delicate inner upright crown loops (creates true haute-couture full bow silhouette!)
+  const innerAngles = [0, Math.PI];
+  for (const ang of innerAngles) {
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, bowY + 0.015, 0),
+      new THREE.Vector3(ca * 0.09 * scaleBow, bowY + 0.25 * scaleBow, sa * 0.09 * scaleBow),
+      new THREE.Vector3(ca * 0.18 * scaleBow, bowY + 0.16 * scaleBow, sa * 0.18 * scaleBow),
+      new THREE.Vector3(0, bowY + 0.02, 0),
+    ]);
+    lidHolder.add(
+      new THREE.Mesh(
+        new THREE.TubeGeometry(curve, detailedBow ? 16 : 10, 0.026 * scaleBow, 7, false),
+        ribbonMat
+      )
+    );
+  }
+
+  // 2 S-curved silk ribbon tails draping gracefully over lid edges
+  if (detailedBow) {
+    const tailAngles = [Math.PI * 0.47, Math.PI * 1.48];
+    for (const ang of tailAngles) {
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const px = -sa;
+      const pz = ca;
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, bowY + 0.02, 0),
+        new THREE.Vector3((ca * 0.2 + px * 0.04) * scaleBow, bowY + 0.06 * scaleBow, (sa * 0.2 + pz * 0.04) * scaleBow),
+        new THREE.Vector3((ca * 0.42 - px * 0.03) * scaleBow, bowY + 0.015 * scaleBow, (sa * 0.42 - pz * 0.03) * scaleBow),
+        new THREE.Vector3((ca * 0.56 + px * 0.02) * scaleBow, bowY - 0.06 * scaleBow, (sa * 0.56 + pz * 0.02) * scaleBow),
+      ]);
+      lidHolder.add(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 16, 0.024 * scaleBow, 7, false), ribbonMat));
+    }
+
+    // Tiny golden wax-seal gift tag charm tucked next to knot
+    const charm = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055 * scaleBow, 0.055 * scaleBow, 0.014 * scaleBow, 16),
+      trimGoldMat
+    );
+    charm.position.set(0.18 * scaleBow, bowY + 0.012, 0.22 * scaleBow);
+    charm.rotation.z = -0.14;
+    lidHolder.add(charm);
+  }
+
+  // Crimped satin center knot
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.074 * scaleBow, 16, 16), ribbonMat);
+  knot.position.y = bowY + 0.052 * scaleBow;
+  knot.scale.set(1.18, 0.84, 1.18);
+  lidHolder.add(knot);
+
+  // 6. Optional golden hanging eyelet & slender suspension cord (for boxes hanging on the tree!)
+  if (hanging) {
+    const eyelet = new THREE.Mesh(
+      new THREE.TorusGeometry(0.068 * scaleBow, 0.014 * scaleBow, 8, 18),
+      trimGoldMat
+    );
+    eyelet.position.y = bowY + 0.16 * scaleBow;
+    lidHolder.add(eyelet);
+
+    const cordLen = 0.36 * scaleBow;
+    const cord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008 * scaleBow, 0.008 * scaleBow, cordLen, 6),
+      trimGoldMat
+    );
+    cord.position.y = bowY + 0.21 * scaleBow + cordLen * 0.5;
+    lidHolder.add(cord);
+  }
+
+  return { root, lidPivot };
 }
 
 export class ChristmasTreeScene {
@@ -214,12 +658,19 @@ export class ChristmasTreeScene {
     this.elapsed = 0;
     this.lastFrameTime = 0;
     this.rafId = null;
+
     this.audioEnergy = 0;
     this.smoothEnergy = 0;
     this.prevSmoothEnergy = 0;
     this.audioPulse = 0;
+    this.isMusicPlaying = false;
     this.isAlbumMode = false;
     this.snowMode = 'normal';
+
+    // Music box platter physics
+    this.platterAngle = 0;
+    this.platterAngularVel = 0.08;
+    this.tonearmProgress = 0; // 0 = parked off record, 1 = needle on vinyl groove
 
     // Pointer interactivity & 3D fluid force-field state
     this.pointerX = 0;
@@ -238,14 +689,17 @@ export class ChristmasTreeScene {
 
     this._initRenderer();
     this._initLights();
+    this.giftPalettes = createGiftBoxPalettes();
+
     this._buildBackgroundStars();
-    this._buildSnowFloorDust();
-    this._buildGiftBox();
-    this._buildInnerVolumetricCore();
+    this._buildVinylMusicBoxTurntable();
+    this._buildHeroGiftBox();
+    this._buildInnerVolumetricGlow();
     this._buildFboFluidTree();
     this._buildSpiralRibbonParticles();
     this._buildFairyLights();
     this._buildOrnaments();
+    this._buildHangingAndBaseGiftBoxes();
     this._buildCometAndSparks();
     this._buildTreeTopperStar();
     this._buildCrystallineSnowfall();
@@ -256,10 +710,10 @@ export class ChristmasTreeScene {
   _initRenderer() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#040814');
-    this.scene.fog = new THREE.FogExp2('#040a18', 0.038);
+    this.scene.fog = new THREE.FogExp2('#040a18', 0.032);
 
-    this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 80);
-    this.camera.position.set(0, 0.15, 5.4);
+    this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 85);
+    this.camera.position.set(0, 0.35, 4.6);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -269,13 +723,11 @@ export class ChristmasTreeScene {
     });
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // Bake procedural holiday studio HDRI reflections
     this.scene.environment = buildHolidayStudioEnvironment(this.renderer);
 
-    // Disciplined UnrealBloomPass: high threshold so dark midnight sky stays velvety & jewels gleam
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.34, 0.36, 0.62);
@@ -285,20 +737,29 @@ export class ChristmasTreeScene {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(this.outputPass);
 
+    // Master Music Box turntable group (stationary pedestal + spinning platter!)
+    this.turntableRoot = new THREE.Group();
+    this.scene.add(this.turntableRoot);
+
+    // Spinning platter group: holds the 3D Vinyl Record + ENTIRE Christmas tree + gifts!
+    this.platterGroup = new THREE.Group();
+    this.turntableRoot.add(this.platterGroup);
+
+    // Tree group rides directly on the spinning vinyl platter!
     this.treeGroup = new THREE.Group();
-    this.scene.add(this.treeGroup);
+    this.platterGroup.add(this.treeGroup);
   }
 
   _initLights() {
-    const ambient = new THREE.AmbientLight('#7ea2d4', 0.38);
+    const ambient = new THREE.AmbientLight('#82a6d8', 0.42);
     this.scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight('#fff0d0', 1.6);
-    keyLight.position.set(3.8, 5.6, 4.8);
+    const keyLight = new THREE.DirectionalLight('#fff1d2', 1.65);
+    keyLight.position.set(4.0, 6.2, 5.0);
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#54c8e0', 0.95);
-    rimLight.position.set(-4.6, 3.2, -3.6);
+    const rimLight = new THREE.DirectionalLight('#54c8e2', 1.0);
+    rimLight.position.set(-4.8, 3.6, -3.8);
     this.scene.add(rimLight);
 
     this.boxLight = new THREE.PointLight('#ffcf6e', 2.8, 7.5, 1.55);
@@ -311,6 +772,11 @@ export class ChristmasTreeScene {
     this.starLight = new THREE.PointLight('#ffd87a', 0, 10.5, 1.35);
     this.starLight.position.set(0, TREE_TOP_Y + 0.18, 0.12);
     this.treeGroup.add(this.starLight);
+
+    // Subtle warm glow grazing the spinning vinyl grooves
+    this.platterLight = new THREE.PointLight('#ffce75', 0, 7.2, 1.6);
+    this.platterLight.position.set(1.6, PLATTER_Y + 1.3, 1.8);
+    this.scene.add(this.platterLight);
   }
 
   // =========================================================
@@ -328,11 +794,11 @@ export class ChristmasTreeScene {
     const tmp = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
-      const r = 14 + Math.random() * 26;
+      const r = 15 + Math.random() * 26;
       const theta = Math.random() * TAU;
       const phi = Math.acos(2 * Math.random() - 1);
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi) * 0.72 + 2.0;
+      positions[i * 3 + 1] = r * Math.cos(phi) * 0.72 + 2.2;
       positions[i * 3 + 2] = -Math.abs(r * Math.sin(phi) * Math.sin(theta)) - 4.0;
 
       sizes[i] = 0.95 + Math.random() * 2.1;
@@ -393,39 +859,170 @@ export class ChristmasTreeScene {
   }
 
   // =========================================================
-  // 2. SHIMMERING SNOW-FLOOR STARDUST RING (1,500 micro-grains)
+  // 2. 3D SPINNING VINYL MUSIC BOX TURNTABLE + METALLIC TONEARM
   // =========================================================
-  _buildSnowFloorDust() {
-    const count = 1500;
-    const positions = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
-    const phases = new Float32Array(count);
-    const colors = new Float32Array(count * 3);
+  _buildVinylMusicBoxTurntable() {
+    this.turntableVisuals = new THREE.Group();
+    this.turntableVisuals.position.y = PLATTER_Y;
+    this.turntableVisuals.scale.setScalar(0.0001);
+    this.turntableRoot.add(this.turntableVisuals);
 
+    const brushedGoldMat = new THREE.MeshPhysicalMaterial({
+      color: '#e5bc68',
+      metalness: 0.92,
+      roughness: 0.22,
+      clearcoat: 0.85,
+      envMapIntensity: 1.7,
+    });
+
+    const obsidianBaseMat = new THREE.MeshPhysicalMaterial({
+      color: '#101522',
+      metalness: 0.55,
+      roughness: 0.28,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.4,
+    });
+
+    // A. Stationary luxury circular Music Box Pedestal Base
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.44, 2.58, 0.22, 72), obsidianBaseMat);
+    plinth.position.y = -0.15;
+    this.turntableVisuals.add(plinth);
+
+    // Chamfered brushed-gold bezel ring framing the spinning vinyl
+    const bezelRing = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.036, 18, 84), brushedGoldMat);
+    bezelRing.rotation.x = Math.PI / 2;
+    bezelRing.position.y = -0.04;
+    this.turntableVisuals.add(bezelRing);
+
+    const lowerRing = new THREE.Mesh(new THREE.TorusGeometry(2.58, 0.022, 14, 84), brushedGoldMat);
+    lowerRing.rotation.x = Math.PI / 2;
+    lowerRing.position.y = -0.25;
+    this.turntableVisuals.add(lowerRing);
+
+    // Soft floating halo glow underneath music box base
+    const baseHalo = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 7.2),
+      new THREE.MeshBasicMaterial({
+        map: createGlowTexture('rgba(255, 214, 130, 0.28)', 'rgba(92, 166, 224, 0.12)', 'rgba(0,0,0,0)'),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    baseHalo.rotation.x = -Math.PI / 2;
+    baseHalo.position.y = -0.29;
+    this.turntableVisuals.add(baseHalo);
+
+    // B. Animated Metallic 3D Tonearm (mounted at back-right of pedestal)
+    const gimbalBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.16, 28), obsidianBaseMat);
+    gimbalBase.position.set(2.05, 0.02, -1.25);
+    this.turntableVisuals.add(gimbalBase);
+
+    const gimbalRing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.2, 24), brushedGoldMat);
+    gimbalRing.position.set(2.05, 0.15, -1.25);
+    this.turntableVisuals.add(gimbalRing);
+
+    // Tiny glowing status LED on the turntable base
+    this.turntableLedMat = new THREE.MeshBasicMaterial({ color: '#ffd67a' });
+    const ledDot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), this.turntableLedMat);
+    ledDot.position.set(2.26, -0.02, -0.94);
+    this.turntableVisuals.add(ledDot);
+
+    this.tonearmPivot = new THREE.Group();
+    this.tonearmPivot.position.set(2.05, 0.23, -1.25);
+    this.turntableVisuals.add(this.tonearmPivot);
+
+    // Counterweight cylinder behind pivot
+    const counterWeight = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.18, 20), brushedGoldMat);
+    counterWeight.rotation.x = Math.PI / 2;
+    counterWeight.position.set(0, 0.01, -0.26);
+    this.tonearmPivot.add(counterWeight);
+
+    // Graceful S-curved metallic tonearm tube
+    const armCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.01, -0.18),
+      new THREE.Vector3(0, 0.02, 0.65),
+      new THREE.Vector3(-0.08, 0.01, 1.35),
+      new THREE.Vector3(-0.26, -0.02, 1.88),
+    ]);
+    const armTube = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 28, 0.024, 10, false), brushedGoldMat);
+    this.tonearmPivot.add(armTube);
+
+    // Sleek headshell & gold cartridge at tip of tonearm
+    const headshell = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.055, 0.22, 3, 0.012), obsidianBaseMat);
+    headshell.position.set(-0.31, -0.04, 1.98);
+    headshell.rotation.y = 0.24;
+    this.tonearmPivot.add(headshell);
+
+    const stylus = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.07, 8), brushedGoldMat);
+    stylus.rotation.x = Math.PI;
+    stylus.position.set(-0.32, -0.09, 2.02);
+    this.tonearmPivot.add(stylus);
+
+    // C. Spinning 12" Glossy Black Vinyl Record Disc (inside platterGroup so it rotates WITH the tree!)
+    const { colorMap, roughMap } = createVinylRecordTextures();
+    this.vinylDiscGroup = new THREE.Group();
+    this.vinylDiscGroup.position.y = PLATTER_Y;
+    this.vinylDiscGroup.scale.setScalar(0.0001);
+    this.platterGroup.add(this.vinylDiscGroup);
+
+    const vinylTopMat = new THREE.MeshPhysicalMaterial({
+      map: colorMap,
+      roughnessMap: roughMap,
+      roughness: 0.24,
+      metalness: 0.24,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.85,
+    });
+    const vinylEdgeMat = new THREE.MeshStandardMaterial({
+      color: '#111520',
+      roughness: 0.3,
+      metalness: 0.6,
+    });
+
+    const vinylDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.34, 2.34, 0.055, 80),
+      [vinylEdgeMat, vinylTopMat, vinylEdgeMat]
+    );
+    vinylDisc.position.y = -0.01;
+    this.vinylDiscGroup.add(vinylDisc);
+
+    // Fine metallic center spindle pin
+    const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.22, 16), brushedGoldMat);
+    spindle.position.y = 0.1;
+    this.vinylDiscGroup.add(spindle);
+
+    // Shimmering stardust mist ring riding right over the spinning vinyl surface
+    const dustCount = 1100;
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustSize = new Float32Array(dustCount);
+    const dustPhase = new Float32Array(dustCount);
+    const dustCol = new Float32Array(dustCount * 3);
     const cGold = new THREE.Color('#ffdf96');
-    const cIce = new THREE.Color('#96d4f2');
+    const cIce = new THREE.Color('#9cd8f5');
     const tmp = new THREE.Color();
 
-    for (let i = 0; i < count; i++) {
-      const r = Math.pow(Math.random(), 0.65) * 3.3;
+    for (let i = 0; i < dustCount; i++) {
+      const r = 0.45 + Math.pow(Math.random(), 0.72) * 2.1;
       const a = Math.random() * TAU;
-      positions[i * 3] = Math.cos(a) * r;
-      positions[i * 3 + 1] = TREE_BASE_Y - 0.38 + (Math.random() - 0.5) * 0.07;
-      positions[i * 3 + 2] = Math.sin(a) * r;
-      sizes[i] = 0.9 + Math.random() * 2.0;
-      phases[i] = Math.random() * TAU;
-
-      tmp.copy(cGold).lerp(cIce, clamp(r / 3.1, 0, 1) * 0.78 + Math.random() * 0.22);
-      colors[i * 3] = tmp.r;
-      colors[i * 3 + 1] = tmp.g;
-      colors[i * 3 + 2] = tmp.b;
+      dustPos[i * 3] = Math.cos(a) * r;
+      dustPos[i * 3 + 1] = 0.05 + Math.random() * 0.09;
+      dustPos[i * 3 + 2] = Math.sin(a) * r;
+      dustSize[i] = 0.85 + Math.random() * 1.75;
+      dustPhase[i] = Math.random() * TAU;
+      tmp.copy(cGold).lerp(cIce, Math.random() * 0.55);
+      dustCol[i * 3] = tmp.r;
+      dustCol[i * 3 + 1] = tmp.g;
+      dustCol[i * 3 + 2] = tmp.b;
     }
 
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
-    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dustSize, 1));
+    dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhase, 1));
+    dustGeo.setAttribute('aColor', new THREE.BufferAttribute(dustCol, 3));
 
     this.floorMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -449,13 +1046,11 @@ export class ChristmasTreeScene {
         varying float vAlpha;
         void main() {
           vColor = aColor;
-          float r = length(position.xz);
-          float falloff = smoothstep(3.4, 0.25, r);
-          float twinkle = 0.45 + 0.55 * sin(uTime * 1.9 + aPhase);
-          vAlpha = falloff * twinkle * uReveal * 0.34;
+          float twinkle = 0.45 + 0.55 * sin(uTime * 2.1 + aPhase);
+          vAlpha = twinkle * uReveal * 0.34;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = aSize * uScale * uPixelRatio * (7.2 / max(1.0, -mv.z));
+          gl_PointSize = aSize * uScale * uPixelRatio * (7.0 / max(1.0, -mv.z));
         }
       `,
       fragmentShader: `
@@ -465,85 +1060,44 @@ export class ChristmasTreeScene {
           vec2 uv = gl_PointCoord - 0.5;
           float d = length(uv);
           if (d > 0.5) discard;
-          float soft = exp(-d * d * 14.0);
-          gl_FragColor = vec4(vColor, soft * vAlpha);
+          gl_FragColor = vec4(vColor, exp(-d * d * 14.0) * vAlpha);
         }
       `,
     });
-
-    this.treeGroup.add(new THREE.Points(geo, this.floorMat));
+    this.vinylDiscGroup.add(new THREE.Points(dustGeo, this.floorMat));
   }
 
   // =========================================================
-  // 3. SCULPTED ROUNDED VELVET GIFT BOX + 3D SPLINE SATIN BOW
+  // 3. HERO CENTRAL LUXURY VELVET GIFT BOX (OPENS & SETTLES ON VINYL)
   // =========================================================
-  _buildGiftBox() {
-    this.giftBoxGroup = new THREE.Group();
+  _buildHeroGiftBox() {
+    const built = createLuxuryGiftBoxMesh(
+      this.giftPalettes.sets[0], // Velvet Crimson & Champagne Gold
+      this.giftPalettes.trimGold,
+      { w: 0.88, h: 0.68, d: 0.88, hinged: true, hanging: false, detailedBow: true }
+    );
+    this.heroGiftGroup = built.root;
+    this.lidPivot = built.lidPivot;
 
-    // Soft crimson velvet physical material with warm edge sheen
-    const velvetRed = new THREE.MeshPhysicalMaterial({
-      color: '#9e1735',
-      roughness: 0.64,
-      metalness: 0.06,
-      sheen: 1.0,
-      sheenRoughness: 0.52,
-      sheenColor: new THREE.Color('#ff7a98'),
-      emissive: '#2e050f',
-      emissiveIntensity: 0.32,
-      envMapIntensity: 0.85,
-    });
-
-    // Liquid champagne-gold satin ribbon with clearcoat reflection
-    const satinGold = new THREE.MeshPhysicalMaterial({
-      color: '#f2c76b',
-      roughness: 0.18,
-      metalness: 0.88,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.12,
-      emissive: '#6e450d',
-      emissiveIntensity: 0.22,
-      envMapIntensity: 1.45,
-    });
-
-    const bodyW = 0.88;
-    const bodyH = 0.68;
-
-    // Beveled rounded box body
-    const bodyGeo = new RoundedBoxGeometry(bodyW, bodyH, bodyW, 4, 0.055);
-    const bodyMesh = new THREE.Mesh(bodyGeo, velvetRed);
-    this.giftBoxGroup.add(bodyMesh);
-
-    // Cross ribbons slightly hugging the rounded body
-    const ribA = new THREE.Mesh(new RoundedBoxGeometry(0.145, bodyH + 0.012, bodyW + 0.022, 3, 0.018), satinGold);
-    const ribB = new THREE.Mesh(new RoundedBoxGeometry(bodyW + 0.022, bodyH + 0.012, 0.145, 3, 0.018), satinGold);
-    this.giftBoxGroup.add(ribA, ribB);
-
-    // Subtle gold trim collar along top edge of box body
-    const collar = new THREE.Mesh(new RoundedBoxGeometry(bodyW + 0.016, 0.024, bodyW + 0.016, 2, 0.008), satinGold);
-    collar.position.y = bodyH * 0.5 - 0.015;
-    this.giftBoxGroup.add(collar);
-
-    // Glowing magic interior light plane inside box
+    // Glowing magic interior light plane
     this.boxCoreMat = new THREE.MeshBasicMaterial({
       color: '#fff1bc',
       transparent: true,
       opacity: 0.92,
     });
-    const innerGlowPlane = new THREE.Mesh(new THREE.PlaneGeometry(bodyW * 0.82, bodyW * 0.82), this.boxCoreMat);
+    const innerGlowPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72), this.boxCoreMat);
     innerGlowPlane.rotation.x = -Math.PI / 2;
-    innerGlowPlane.position.y = bodyH * 0.5 + 0.004;
-    this.giftBoxGroup.add(innerGlowPlane);
+    innerGlowPlane.position.y = 0.344;
+    this.heroGiftGroup.add(innerGlowPlane);
 
-    // Soft upward volumetric golden mist cone (smooth fade to 0 at top edge)
-    const beamGeo = new THREE.ConeGeometry(1.08, 2.55, 36, 1, true);
+    // Soft upward volumetric golden mist cone
+    const beamGeo = new THREE.ConeGeometry(1.06, 2.5, 36, 1, true);
     this.boxBeamMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
-      uniforms: {
-        uOpacity: { value: 0 },
-      },
+      uniforms: { uOpacity: { value: 0 } },
       vertexShader: `
         varying vec2 vUv;
         void main() {
@@ -563,91 +1117,34 @@ export class ChristmasTreeScene {
     });
     const beamMesh = new THREE.Mesh(beamGeo, this.boxBeamMat);
     beamMesh.rotation.x = Math.PI;
-    beamMesh.position.y = bodyH * 0.5 + 1.24;
-    this.giftBoxGroup.add(beamMesh);
+    beamMesh.position.y = 0.34 + 1.22;
+    this.heroGiftGroup.add(beamMesh);
 
-    // Hinged Rounded Lid Pivot
-    this.lidPivot = new THREE.Group();
-    this.lidPivot.position.set(0, bodyH * 0.5, -bodyW * 0.5);
-    this.giftBoxGroup.add(this.lidPivot);
-
-    const lidHolder = new THREE.Group();
-    lidHolder.position.set(0, 0.082, bodyW * 0.5);
-    this.lidPivot.add(lidHolder);
-
-    const lidW = bodyW + 0.075;
-    const lidH = 0.165;
-    const lidMesh = new THREE.Mesh(new RoundedBoxGeometry(lidW, lidH, lidW, 4, 0.042), velvetRed);
-    lidHolder.add(lidMesh);
-
-    lidHolder.add(new THREE.Mesh(new RoundedBoxGeometry(0.15, lidH + 0.015, lidW + 0.018, 3, 0.016), satinGold));
-    lidHolder.add(new THREE.Mesh(new RoundedBoxGeometry(lidW + 0.018, lidH + 0.015, 0.15, 3, 0.016), satinGold));
-
-    // Sculpted 3D Spline Curve Ribbon Bow Loops + Curved Flowing Silk Tails
-    const bowY = lidH * 0.5 + 0.01;
-    const loopAngles = [Math.PI * 0.22, Math.PI * 0.78, Math.PI * 1.22, Math.PI * 1.78];
-    for (const ang of loopAngles) {
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, bowY + 0.01, 0),
-        new THREE.Vector3(ca * 0.15, bowY + 0.17, sa * 0.15),
-        new THREE.Vector3(ca * 0.27, bowY + 0.11, sa * 0.27),
-        new THREE.Vector3(ca * 0.18, bowY + 0.02, sa * 0.18),
-        new THREE.Vector3(0, bowY + 0.01, 0),
-      ]);
-      const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.028, 10, false);
-      const loopMesh = new THREE.Mesh(tubeGeo, satinGold);
-      loopMesh.scale.set(1.0, 0.92, 1.0);
-      lidHolder.add(loopMesh);
-    }
-
-    // Two delicate curving silk ribbon tails resting over the lid corners
-    const tailAngles = [Math.PI * 0.45, Math.PI * 1.48];
-    for (const ang of tailAngles) {
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      const perpX = -sa;
-      const perpZ = ca;
-      const tailCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, bowY + 0.02, 0),
-        new THREE.Vector3(ca * 0.16 + perpX * 0.03, bowY + 0.05, sa * 0.16 + perpZ * 0.03),
-        new THREE.Vector3(ca * 0.34 - perpX * 0.02, bowY + 0.01, sa * 0.34 - perpZ * 0.02),
-        new THREE.Vector3(ca * 0.44 + perpX * 0.02, bowY - 0.04, sa * 0.44 + perpZ * 0.02),
-      ]);
-      const tailGeo = new THREE.TubeGeometry(tailCurve, 18, 0.021, 8, false);
-      lidHolder.add(new THREE.Mesh(tailGeo, satinGold));
-    }
-
-    const bowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.062, 18, 18), satinGold);
-    bowKnot.position.y = bowY + 0.045;
-    bowKnot.scale.set(1.15, 0.82, 1.15);
-    lidHolder.add(bowKnot);
-
-    this.scene.add(this.giftBoxGroup);
+    // Attach inside platterGroup so once it settles onto the vinyl record, it rotates WITH the music box!
+    this.platterGroup.add(this.heroGiftGroup);
   }
 
   // =========================================================
   // 4. ULTRA-SOFT INNER RADIANCE GLOW (PURE RADIAL SPRITES, ZERO POLYGONS)
   // =========================================================
-  _buildInnerVolumetricCore() {
+  _buildInnerVolumetricGlow() {
     const spruceGlowTex = createGlowTexture(
-      'rgba(22, 92, 74, 0.36)',
-      'rgba(14, 58, 48, 0.16)',
+      'rgba(22, 92, 74, 0.34)',
+      'rgba(14, 58, 48, 0.15)',
       'rgba(8, 28, 32, 0.0)'
     );
     const warmHeartTex = createGlowTexture(
-      'rgba(255, 212, 122, 0.24)',
+      'rgba(255, 212, 122, 0.22)',
       'rgba(235, 172, 72, 0.08)',
       'rgba(235, 172, 72, 0.0)'
     );
 
     this.innerGlowSprites = [];
     const layers = [
-      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.26), s: 3.1, tex: spruceGlowTex, baseOp: 0.52 },
-      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.52), s: 2.35, tex: spruceGlowTex, baseOp: 0.46 },
-      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.76), s: 1.5, tex: spruceGlowTex, baseOp: 0.38 },
-      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.42), s: 2.4, tex: warmHeartTex, baseOp: 0.34, warm: true },
+      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.26), s: 3.0, tex: spruceGlowTex, baseOp: 0.48 },
+      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.52), s: 2.3, tex: spruceGlowTex, baseOp: 0.42 },
+      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.76), s: 1.45, tex: spruceGlowTex, baseOp: 0.35 },
+      { y: lerp(TREE_BASE_Y, TREE_TOP_Y, 0.42), s: 2.35, tex: warmHeartTex, baseOp: 0.32, warm: true },
     ];
 
     for (const cfg of layers) {
@@ -701,7 +1198,7 @@ export class ChristmasTreeScene {
       const t = i / (count - 1);
       getHelixPoint(t, pt);
 
-      const spread = 0.058 * (1 - t * 0.65) * Math.pow(Math.random(), 0.72);
+      const spread = 0.056 * (1 - t * 0.65) * Math.pow(Math.random(), 0.72);
       const a1 = Math.random() * TAU;
       const a2 = (Math.random() - 0.5) * Math.PI;
       positions[i * 3] = pt.x + Math.cos(a1) * Math.cos(a2) * spread;
@@ -709,7 +1206,7 @@ export class ChristmasTreeScene {
       positions[i * 3 + 2] = pt.z + Math.sin(a1) * Math.cos(a2) * spread;
 
       tAttr[i] = t;
-      sizes[i] = 1.15 + Math.pow(Math.random(), 2.1) * 2.5;
+      sizes[i] = 1.15 + Math.pow(Math.random(), 2.1) * 2.4;
       phases[i] = Math.random() * TAU;
 
       const r = Math.random();
@@ -800,17 +1297,16 @@ export class ChristmasTreeScene {
     const delays = new Float32Array(count);
 
     const palette = [
-      new THREE.Color('#ffd874'), // Champagne Gold
-      new THREE.Color('#ff4a6c'), // Ruby Crimson
-      new THREE.Color('#5ce4f8'), // Ice Sapphire
-      new THREE.Color('#3ee398'), // Emerald
-      new THREE.Color('#ffab54'), // Warm Amber
-      new THREE.Color('#ff98c4'), // Rose Gold
-      new THREE.Color('#fff5dc'), // Pearl White
+      new THREE.Color('#ffd874'),
+      new THREE.Color('#ff4a6c'),
+      new THREE.Color('#5ce4f8'),
+      new THREE.Color('#3ee398'),
+      new THREE.Color('#ffab54'),
+      new THREE.Color('#ff98c4'),
+      new THREE.Color('#fff5dc'),
     ];
 
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-
     for (let i = 0; i < count; i++) {
       const frac = (i + 0.5) / count;
       const hNorm = 0.03 + (1 - Math.sqrt(1 - frac)) * 0.91;
@@ -826,7 +1322,7 @@ export class ChristmasTreeScene {
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
 
-      sizes[i] = 5.2 + Math.random() * 4.8;
+      sizes[i] = 5.2 + Math.random() * 4.6;
       phases[i] = Math.random() * TAU;
       delays[i] = (1 - hNorm) * 0.92 + Math.random() * 0.14;
     }
@@ -907,85 +1403,33 @@ export class ChristmasTreeScene {
   }
 
   // =========================================================
-  // 8. 32 BLOWN-GLASS STUDIO-REFLECTED ORNAMENTS
+  // 8. 30 BLOWN-GLASS STUDIO-REFLECTED BAUBLES
   // =========================================================
   _buildOrnaments() {
     this.ornamentMeshes = [];
-    const sphereGeo = new THREE.SphereGeometry(0.076, 24, 24);
-    const capGeo = new THREE.CylinderGeometry(0.018, 0.022, 0.024, 12);
-
-    const capMat = new THREE.MeshPhysicalMaterial({
-      color: '#f2cb72',
-      metalness: 0.92,
-      roughness: 0.18,
-      clearcoat: 0.8,
-      envMapIntensity: 1.5,
-    });
+    const sphereGeo = new THREE.SphereGeometry(0.072, 22, 22);
+    const capGeo = new THREE.CylinderGeometry(0.017, 0.021, 0.022, 12);
+    const capMat = this.giftPalettes.trimGold;
 
     const mats = [
-      new THREE.MeshPhysicalMaterial({
-        color: '#c91f42',
-        metalness: 0.72,
-        roughness: 0.12,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.06,
-        emissive: '#420512',
-        emissiveIntensity: 0.32,
-        envMapIntensity: 1.75,
-      }),
-      new THREE.MeshPhysicalMaterial({
-        color: '#ebbd52',
-        metalness: 0.88,
-        roughness: 0.12,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.06,
-        emissive: '#4d3206',
-        emissiveIntensity: 0.28,
-        envMapIntensity: 1.8,
-      }),
-      new THREE.MeshPhysicalMaterial({
-        color: '#28a4a2',
-        metalness: 0.72,
-        roughness: 0.14,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.06,
-        emissive: '#08363a',
-        emissiveIntensity: 0.3,
-        envMapIntensity: 1.7,
-      }),
-      new THREE.MeshPhysicalMaterial({
-        color: '#d9668c',
-        metalness: 0.74,
-        roughness: 0.12,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.06,
-        emissive: '#450e24',
-        emissiveIntensity: 0.28,
-        envMapIntensity: 1.7,
-      }),
-      new THREE.MeshPhysicalMaterial({
-        color: '#f3ede0',
-        metalness: 0.42,
-        roughness: 0.14,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
-        emissive: '#262018',
-        emissiveIntensity: 0.22,
-        envMapIntensity: 1.65,
-      }),
+      new THREE.MeshPhysicalMaterial({ color: '#c91f42', metalness: 0.72, roughness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.06, emissive: '#420512', emissiveIntensity: 0.3, envMapIntensity: 1.75 }),
+      new THREE.MeshPhysicalMaterial({ color: '#ebbd52', metalness: 0.88, roughness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.06, emissive: '#4d3206', emissiveIntensity: 0.26, envMapIntensity: 1.8 }),
+      new THREE.MeshPhysicalMaterial({ color: '#28a4a2', metalness: 0.72, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.06, emissive: '#08363a', emissiveIntensity: 0.28, envMapIntensity: 1.7 }),
+      new THREE.MeshPhysicalMaterial({ color: '#d9668c', metalness: 0.74, roughness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.06, emissive: '#450e24', emissiveIntensity: 0.26, envMapIntensity: 1.7 }),
+      new THREE.MeshPhysicalMaterial({ color: '#f3ede0', metalness: 0.42, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.05, emissive: '#262018', emissiveIntensity: 0.2, envMapIntensity: 1.65 }),
     ];
 
-    const count = 32;
+    const count = 30;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < count; i++) {
-      const hNorm = 0.07 + (i / count) * 0.79;
-      const r = Math.pow(1 - hNorm, 0.92) * TREE_MAX_R * 0.93;
-      const angle = i * goldenAngle * 1.4;
+      const hNorm = 0.08 + (i / count) * 0.78;
+      const r = Math.pow(1 - hNorm, 0.92) * TREE_MAX_R * 0.94;
+      const angle = i * goldenAngle * 1.45;
 
       const group = new THREE.Group();
       const sphere = new THREE.Mesh(sphereGeo, mats[i % mats.length]);
       const cap = new THREE.Mesh(capGeo, capMat);
-      cap.position.y = 0.078;
+      cap.position.y = 0.074;
       group.add(sphere, cap);
 
       group.position.set(
@@ -993,10 +1437,9 @@ export class ChristmasTreeScene {
         lerp(TREE_BASE_Y, TREE_TOP_Y, hNorm),
         Math.sin(angle) * r
       );
-      const baseScale = 0.76 + Math.random() * 0.5;
       group.scale.setScalar(0.0001);
       group.userData = {
-        baseScale,
+        baseScale: 0.74 + Math.random() * 0.48,
         delay: (1 - hNorm) * 0.92 + 0.08,
       };
       this.treeGroup.add(group);
@@ -1005,7 +1448,92 @@ export class ChristmasTreeScene {
   }
 
   // =========================================================
-  // 9. STARLIGHT COMET & DYNAMIC PHYSICS MICRO-SPARKS (720)
+  // 9. 16 HANGING LUXURY GIFT BOXES ON TREE + 5 RESTING ON VINYL PLATTER
+  // =========================================================
+  _buildHangingAndBaseGiftBoxes() {
+    this.hangingGiftBoxes = [];
+    this.baseGiftBoxes = [];
+
+    const sets = this.giftPalettes.sets;
+    const trimGold = this.giftPalettes.trimGold;
+
+    // A. 16 miniature boutique gift boxes hanging cleanly across the Christmas tree boughs!
+    const HANG_COUNT = 16;
+    const shapes = [
+      { w: 0.84, h: 0.72, d: 0.84 },
+      { w: 0.74, h: 0.92, d: 0.74 },
+      { w: 0.98, h: 0.62, d: 0.76 },
+      { w: 0.80, h: 0.80, d: 0.80 },
+    ];
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+    for (let i = 0; i < HANG_COUNT; i++) {
+      const frac = i / (HANG_COUNT - 1);
+      const hNorm = 0.1 + frac * 0.68;
+      // Hang right along outer pine bough canopy so each luxury box is crisply visible
+      const r = Math.pow(1 - hNorm, 0.92) * TREE_MAX_R * 0.96 + 0.05;
+      const angle = i * goldenAngle * 2.1 + 0.45;
+
+      const palette = sets[i % sets.length];
+      const dim = shapes[i % shapes.length];
+      const { root } = createLuxuryGiftBoxMesh(palette, trimGold, {
+        ...dim,
+        hinged: false,
+        hanging: true,
+        detailedBow: false,
+      });
+
+      const baseScale = lerp(0.245, 0.18, frac) * (0.94 + Math.random() * 0.14);
+      root.position.set(
+        Math.cos(angle) * r,
+        lerp(TREE_BASE_Y, TREE_TOP_Y, hNorm) - 0.05,
+        Math.sin(angle) * r
+      );
+      root.rotation.y = -angle + Math.PI * 0.5 + (Math.random() - 0.5) * 0.4;
+      root.scale.setScalar(0.0001);
+      root.userData = {
+        baseScale,
+        delay: (1 - hNorm) * 0.92 + 0.14,
+        swayPhase: Math.random() * TAU,
+        swaySpeed: 1.35 + Math.random() * 0.85,
+      };
+      this.treeGroup.add(root);
+      this.hangingGiftBoxes.push(root);
+    }
+
+    // B. 5 Additional Resting Boutique Gift Boxes arranged around the foot of the tree on the Vinyl Platter!
+    const baseConfigs = [
+      { paletteIdx: 1, w: 0.92, h: 0.64, d: 0.78, scale: 0.44, angle: -0.92, rad: 1.28, rotY: 0.55 },
+      { paletteIdx: 2, w: 0.78, h: 0.86, d: 0.78, scale: 0.40, angle: 2.05, rad: 1.32, rotY: -0.4 },
+      { paletteIdx: 3, w: 0.96, h: 0.58, d: 0.74, scale: 0.42, angle: 3.18, rad: 1.24, rotY: 0.9 },
+      { paletteIdx: 4, w: 0.76, h: 0.68, d: 0.76, scale: 0.36, angle: 0.95, rad: 1.44, rotY: -0.8 },
+      { paletteIdx: 0, w: 0.72, h: 0.62, d: 0.72, scale: 0.33, angle: -2.05, rad: 1.38, rotY: 0.32 },
+    ];
+
+    baseConfigs.forEach((cfg, idx) => {
+      const { root } = createLuxuryGiftBoxMesh(sets[cfg.paletteIdx], trimGold, {
+        w: cfg.w,
+        h: cfg.h,
+        d: cfg.d,
+        hinged: false,
+        hanging: false,
+        detailedBow: true,
+      });
+      const yRest = PLATTER_Y + 0.02 + (cfg.h * 0.5) * cfg.scale;
+      root.position.set(Math.cos(cfg.angle) * cfg.rad, yRest, Math.sin(cfg.angle) * cfg.rad);
+      root.rotation.y = cfg.rotY;
+      root.scale.setScalar(0.0001);
+      root.userData = {
+        baseScale: cfg.scale,
+        delay: 0.55 + idx * 0.1,
+      };
+      this.platterGroup.add(root);
+      this.baseGiftBoxes.push(root);
+    });
+  }
+
+  // =========================================================
+  // 10. STARLIGHT COMET & DYNAMIC PHYSICS MICRO-SPARKS (720)
   // =========================================================
   _buildCometAndSparks() {
     const flareTex = createFlareTexture();
@@ -1117,21 +1645,18 @@ export class ChristmasTreeScene {
   }
 
   _spawnBoxBurst() {
-    const baseY = this.giftBoxGroup.position.y + 0.32;
+    const baseY = this.heroGiftGroup.position.y + 0.34;
     for (let i = 0; i < 180; i++) {
       const ang = Math.random() * TAU;
       const spread = Math.random() * 1.2;
-      const vx = Math.cos(ang) * spread;
-      const vz = Math.sin(ang) * spread;
-      const vy = 0.95 + Math.random() * 2.3;
       const warm = Math.random() < 0.36;
       this._emitSpark(
         (Math.random() - 0.5) * 0.4,
         baseY,
         (Math.random() - 0.5) * 0.4,
-        vx,
-        vy,
-        vz,
+        Math.cos(ang) * spread,
+        0.95 + Math.random() * 2.3,
+        Math.sin(ang) * spread,
         0.95 + Math.random() * 1.0,
         1.4 + Math.random() * 2.5,
         1.0,
@@ -1168,7 +1693,7 @@ export class ChristmasTreeScene {
   }
 
   // =========================================================
-  // 10. CRYSTALLINE 3D BETHLEHEM TREE-TOPPER STAR
+  // 11. CRYSTALLINE 3D BETHLEHEM TREE-TOPPER STAR
   // =========================================================
   _buildTreeTopperStar() {
     this.starGroup = new THREE.Group();
@@ -1240,7 +1765,7 @@ export class ChristmasTreeScene {
   }
 
   // =========================================================
-  // 11. 6-FOLD CRYSTALLINE SNOWFLAKES + OPTICAL DOF BOKEH (2,400)
+  // 12. 6-FOLD CRYSTALLINE SNOWFLAKES + OPTICAL DOF BOKEH (2,400)
   // =========================================================
   _buildCrystallineSnowfall() {
     const count = 2400;
@@ -1252,12 +1777,12 @@ export class ChristmasTreeScene {
     const spins = new Float32Array(count);
 
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 14.8;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 11.2;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 12.4;
+      positions[i * 3] = (Math.random() - 0.5) * 16.0;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 12.0;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 13.0;
 
       const isNearBokeh = i < 180;
-      const isMidCrystal = i >= 180 && i < 820;
+      const isMidCrystal = i >= 180 && i < 840;
       sizes[i] = isNearBokeh
         ? 7.0 + Math.random() * 6.5
         : isMidCrystal
@@ -1265,7 +1790,7 @@ export class ChristmasTreeScene {
         : 1.05 + Math.pow(Math.random(), 1.8) * 2.2;
       speeds[i] = isNearBokeh ? 0.52 + Math.random() * 0.34 : 0.24 + Math.random() * 0.42;
       phases[i] = Math.random() * TAU;
-      alphas[i] = isNearBokeh ? 0.24 + Math.random() * 0.18 : 0.42 + Math.random() * 0.46;
+      alphas[i] = isNearBokeh ? 0.22 + Math.random() * 0.16 : 0.42 + Math.random() * 0.46;
       spins[i] = (Math.random() - 0.5) * 1.4;
     }
 
@@ -1310,17 +1835,15 @@ export class ChristmasTreeScene {
         void main() {
           vec3 p = position;
           float fall = uTime * aSpeed * uSpeedMul;
-          p.y = mod(p.y - fall + 5.6, 11.2) - 5.6;
-          p.x = mod(p.x + uWindX * uTime * 0.45 + sin(uTime * 0.72 + aPhase) * 0.38 + 7.4, 14.8) - 7.4;
+          p.y = mod(p.y - fall + 6.0, 12.0) - 6.0;
+          p.x = mod(p.x + uWindX * uTime * 0.45 + sin(uTime * 0.72 + aPhase) * 0.38 + 8.0, 16.0) - 8.0;
           p.z += cos(uTime * 0.62 + aPhase * 1.3) * 0.26;
 
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           float camDist = -mv.z;
 
-          // Optical Depth-of-Field factor: near-camera flakes blur into soft cinema bokeh discs,
-          // mid-ground (~7..11) render crisp rotating 6-fold ice crystals!
           float nearBokeh = smoothstep(6.2, 3.0, camDist);
-          float farSoft = smoothstep(11.5, 16.5, camDist);
+          float farSoft = smoothstep(12.5, 17.5, camDist);
           vBlurFactor = clamp(max(nearBokeh, farSoft * 0.85), 0.0, 1.0);
 
           vAngle = uTime * aSpin + aPhase;
@@ -1342,12 +1865,10 @@ export class ChristmasTreeScene {
           float d = length(uv);
           if (d > 0.5) discard;
 
-          // Rotate UV for gentle crystalline tumble
           float c = cos(vAngle);
           float s = sin(vAngle);
           vec2 p = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
 
-          // 6-fold crystalline snowflake star pattern (in-focus flakes)
           float ang = atan(p.y, p.x);
           float hexRays = pow(abs(cos(ang * 3.0)), 6.0);
           float crystalCore = exp(-d * d * 32.0);
@@ -1355,7 +1876,6 @@ export class ChristmasTreeScene {
           float crystalBranch = pow(abs(cos(ang * 6.0)), 10.0) * smoothstep(0.36, 0.16, d) * 0.45;
           float crystal = clamp(crystalCore + crystalArms * 0.82 + crystalBranch, 0.0, 1.0);
 
-          // Cinema optical bokeh disc (out-of-focus foreground/far flakes)
           float disc = smoothstep(0.5, 0.24, d);
           float lensRim = exp(-pow((d - 0.34) * 14.0, 2.0)) * 0.22;
           float bokeh = clamp(disc * 0.72 + lensRim, 0.0, 1.0);
@@ -1387,7 +1907,7 @@ export class ChristmasTreeScene {
       this.composer.setSize(w, h);
       this.bloomPass.setSize(w, h);
 
-      const vScale = clamp(h / 760, 0.52, 1.15);
+      const vScale = clamp(h / 780, 0.56, 1.15);
       this.bgStarMat.uniforms.uScale.value = vScale;
       this.floorMat.uniforms.uScale.value = vScale;
       this.fboTree.setViewportScale(vScale);
@@ -1423,6 +1943,7 @@ export class ChristmasTreeScene {
     this.elapsed = 0;
     this.fired = {};
     this.isAlbumMode = false;
+    this.platterAngle = 0;
     this.fboTree.reset();
     for (let i = 0; i < this.sparkMax; i++) {
       this.sparkLife[i] = 999;
@@ -1437,6 +1958,10 @@ export class ChristmasTreeScene {
 
   setAudioEnergy(energy) {
     this.audioEnergy = clamp(energy || 0, 0, 1);
+  }
+
+  setPlaying(playing) {
+    this.isMusicPlaying = Boolean(playing);
   }
 
   setPointer(normX, normY, isInside = true) {
@@ -1460,7 +1985,7 @@ export class ChristmasTreeScene {
     const vec = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(this.camera);
     const dir = vec.sub(this.camera.position).normalize();
     const dist = -this.camera.position.z / Math.min(-0.1, dir.z);
-    const world = this.camera.position.clone().add(dir.multiplyScalar(clamp(dist, 2, 11)));
+    const world = this.camera.position.clone().add(dir.multiplyScalar(clamp(dist, 2, 12)));
 
     this.treeGroup.worldToLocal(world);
     this._emitSpark(
@@ -1482,11 +2007,10 @@ export class ChristmasTreeScene {
     this.pointerActive = lerp(this.pointerActive, this.pointerTargetActive, Math.min(1, dt * 8));
 
     if (this.pointerTargetActive > 0.5) {
-      // Intersect camera ray with the tree center vertical plane (z = 0 in world space)
       const ndc = new THREE.Vector3(this.pointerX, -this.pointerY, 0.5).unproject(this.camera);
       const dir = ndc.sub(this.camera.position).normalize();
       const denom = Math.abs(dir.z) > 0.05 ? dir.z : -0.05;
-      const t = clamp(-this.camera.position.z / denom, 1.5, 16.0);
+      const t = clamp(-this.camera.position.z / denom, 1.5, 17.0);
       this.pointerWorldPos.copy(this.camera.position).addScaledVector(dir, t);
 
       this.pointerLocalPos.copy(this.pointerWorldPos);
@@ -1516,7 +2040,7 @@ export class ChristmasTreeScene {
   }
 
   // =========================================================
-  // FRAME UPDATE, FBO PHYSICS STEP & 3D CHOREOGRAPHY
+  // FRAME UPDATE, MUSIC-BOX ROTATION & FBO PHYSICS STEP
   // =========================================================
   update(dt) {
     this.elapsed += dt;
@@ -1552,58 +2076,6 @@ export class ChristmasTreeScene {
       this._emitPhase('onAlbumMorph');
     }
 
-    // 1. Gift Box animation
-    const moveT = easeInOutCubic(
-      (this.elapsed - TIMELINE.BOX_OPEN_START) / (TIMELINE.SPIRAL_START + 1.8 - TIMELINE.BOX_OPEN_START)
-    );
-    const lidOpen = easeOutBack(
-      (this.elapsed - TIMELINE.BOX_OPEN_START) / (TIMELINE.BOX_OPEN_END - TIMELINE.BOX_OPEN_START)
-    );
-
-    let shake = 0;
-    if (this.elapsed < TIMELINE.BOX_OPEN_START) {
-      const pre = clamp((this.elapsed - 0.85) / (TIMELINE.BOX_OPEN_START - 0.85), 0, 1);
-      shake = Math.sin(this.elapsed * 34) * 0.042 * pre;
-    }
-
-    this.giftBoxGroup.position.set(shake, lerp(-0.1, TREE_BASE_Y - 0.16, moveT), 0);
-    this.giftBoxGroup.scale.setScalar(lerp(1.06, 0.56, moveT));
-    this.giftBoxGroup.rotation.y = lerp(
-      Math.sin(this.elapsed * 0.9) * 0.25 + 0.38,
-      0.35 + Math.sin(this.elapsed * 0.35) * 0.15,
-      moveT
-    );
-    this.lidPivot.rotation.x = -clamp(lidOpen, 0, 1.15) * 1.48;
-
-    const beamAlpha =
-      clamp(lidOpen, 0, 1) * (1 - easeOutCubic((this.elapsed - TIMELINE.SPIRAL_END) / 1.4));
-    this.boxBeamMat.uniforms.uOpacity.value = beamAlpha;
-    this.boxLight.position.copy(this.giftBoxGroup.position).add(new THREE.Vector3(0, 0.35, 0.2));
-    this.boxLight.intensity = lerp(2.2, 4.2, beamAlpha) + this.smoothEnergy * 0.7;
-
-    // 2. Camera Cinematic Choreography
-    const camPullT = easeInOutCubic((this.elapsed - TIMELINE.BOX_OPEN_START) / 2.6);
-    const aspectComp = this.camera.aspect < 0.92 ? (0.92 - this.camera.aspect) * 3.8 : 0;
-    const targetZ = lerp(4.65, 8.65 + aspectComp, camPullT);
-    const orbitAngle =
-      camPullT * (Math.sin(this.elapsed * 0.24) * 0.14 + this.smoothPointerX * 0.2);
-    const targetY = lerp(0.42, 0.3 - this.smoothPointerY * 0.32, camPullT);
-
-    this.camera.position.set(
-      Math.sin(orbitAngle) * targetZ,
-      targetY,
-      Math.cos(orbitAngle) * targetZ
-    );
-    this.camera.lookAt(0, lerp(-0.08, -0.18, camPullT), 0);
-
-    // Gentle tree rotation
-    this.treeGroup.rotation.y = camPullT * this.elapsed * 0.088;
-    this.treeGroup.updateMatrixWorld();
-
-    // Update 3D pointer force field in treeGroup local space
-    this._updatePointer3DField(dt);
-
-    // 3. Step WebGL2 Ping-Pong FBO Fluid Particle Physics (25,600 GPU particles!)
     const spiralT = clamp(
       (this.elapsed - TIMELINE.SPIRAL_START) / (TIMELINE.SPIRAL_END - TIMELINE.SPIRAL_START),
       0,
@@ -1615,6 +2087,98 @@ export class ChristmasTreeScene {
       1
     );
 
+    // 1. 3D Vinyl Music Box Turntable Materialize, Rotation & Tonearm Sync!
+    const turntableReveal = easeOutCubic((this.elapsed - (TIMELINE.SPIRAL_START + 0.6)) / 2.2);
+    const turntableScale = Math.max(0.0001, turntableReveal);
+    this.turntableVisuals.scale.setScalar(turntableScale);
+    this.vinylDiscGroup.scale.setScalar(turntableScale);
+    this.platterLight.intensity = turntableReveal * (1.8 + this.smoothEnergy * 0.9);
+
+    // Smooth music-box waltz angular velocity: faster & steady when playing, serene slow drift when paused
+    const targetVel =
+      turntableReveal < 0.1
+        ? 0
+        : this.isMusicPlaying
+        ? 0.36
+        : this.isAlbumMode
+        ? 0.12
+        : 0.16;
+    this.platterAngularVel = lerp(this.platterAngularVel, targetVel, Math.min(1, dt * 2.4));
+    this.platterAngle += this.platterAngularVel * dt;
+    this.platterGroup.rotation.y = this.platterAngle;
+
+    // Animated Tonearm: smoothly swings onto vinyl groove when playing, lifts gently off when paused
+    const armTarget = this.isMusicPlaying && turntableReveal > 0.65 ? 1.0 : 0.0;
+    this.tonearmProgress = lerp(this.tonearmProgress, armTarget, Math.min(1, dt * 3.2));
+    this.tonearmPivot.rotation.y = lerp(-0.18, 0.34, this.tonearmProgress);
+    this.tonearmPivot.rotation.x = lerp(-0.07, 0.02, this.tonearmProgress);
+    this.turntableLedMat.color.set(this.isMusicPlaying ? '#ffe08a' : '#5e6b85');
+
+    // 2. Hero Luxury Gift Box (opens dead-center -> glides smoothly onto spinning vinyl platter!)
+    const moveT = easeInOutCubic(
+      (this.elapsed - TIMELINE.BOX_OPEN_START) / (TIMELINE.SPIRAL_START + 2.0 - TIMELINE.BOX_OPEN_START)
+    );
+    const lidOpen = easeOutBack(
+      (this.elapsed - TIMELINE.BOX_OPEN_START) / (TIMELINE.BOX_OPEN_END - TIMELINE.BOX_OPEN_START)
+    );
+
+    let shake = 0;
+    if (this.elapsed < TIMELINE.BOX_OPEN_START) {
+      const pre = clamp((this.elapsed - 0.85) / (TIMELINE.BOX_OPEN_START - 0.85), 0, 1);
+      shake = Math.sin(this.elapsed * 34) * 0.04 * pre;
+    }
+
+    const heroScale = lerp(1.06, 0.5, moveT);
+    const heroRestY = PLATTER_Y + 0.02 + 0.34 * heroScale;
+    this.heroGiftGroup.position.set(
+      lerp(shake, 0.68, moveT),
+      lerp(0.05, heroRestY, moveT),
+      lerp(0, 0.96, moveT)
+    );
+    this.heroGiftGroup.scale.setScalar(heroScale);
+    this.heroGiftGroup.rotation.y = lerp(
+      Math.sin(this.elapsed * 0.85) * 0.28 + 0.42,
+      -0.45,
+      moveT
+    );
+    this.lidPivot.rotation.x = -clamp(lidOpen, 0, 1.15) * 1.46;
+
+    const beamAlpha =
+      clamp(lidOpen, 0, 1) * (1 - easeOutCubic((this.elapsed - TIMELINE.SPIRAL_END) / 1.4));
+    this.boxBeamMat.uniforms.uOpacity.value = beamAlpha;
+
+    const heroWorld = new THREE.Vector3();
+    this.heroGiftGroup.getWorldPosition(heroWorld);
+    this.boxLight.position.copy(heroWorld).add(new THREE.Vector3(0, 0.38, 0.18));
+    this.boxLight.intensity = lerp(0.55, 3.6, beamAlpha) + this.smoothEnergy * 0.35;
+
+    // 3. Camera Cinematic Choreography: Close Hero Box -> Elevated 3/4 Music-Box Turntable Showcase!
+    const camPullT = easeInOutCubic((this.elapsed - TIMELINE.BOX_OPEN_START) / 2.8);
+    const albumElevT = easeInOutCubic((this.elapsed - (TIMELINE.ALBUM_MORPH - 1.4)) / 2.4);
+
+    // Extra pull-back on narrow portrait phone screens so full vinyl platter & tonearm stay cleanly visible
+    const aspectComp = this.camera.aspect < 1.0 ? (1.0 - this.camera.aspect) * 5.6 : 0;
+    const targetZ = lerp(4.55, lerp(8.8, 9.75, albumElevT) + aspectComp, camPullT);
+    const targetY = lerp(0.55, lerp(1.05, 1.82, albumElevT) - this.smoothPointerY * 0.45, camPullT);
+    const orbitAngle = camPullT * (Math.sin(this.elapsed * 0.18) * 0.1 + this.smoothPointerX * 0.34);
+
+    this.camera.position.set(
+      Math.sin(orbitAngle) * targetZ,
+      targetY,
+      Math.cos(orbitAngle) * targetZ
+    );
+
+    // Shift lookAt slightly lower in music-box album mode so the vinyl platter sits cleanly above Merry Christmas & Apple Dock
+    const lookY = lerp(0.0, lerp(-0.22, -0.9, albumElevT), camPullT);
+    this.camera.lookAt(0, lookY, 0);
+
+    this.platterGroup.updateMatrixWorld();
+    this.treeGroup.updateMatrixWorld();
+
+    // Update 3D pointer force field in spinning treeGroup local space
+    this._updatePointer3DField(dt);
+
+    // 4. Step WebGL2 Ping-Pong FBO Fluid Particle Physics (25,600 GPU particles!)
     this.fboTree.step({
       dt,
       elapsed: this.elapsed,
@@ -1627,7 +2191,7 @@ export class ChristmasTreeScene {
       pointerActive: this.pointerActive * camPullT,
     });
 
-    // Update ultra-soft inner radiance glow sprites (zero polygon edges)
+    // Update ultra-soft inner radiance glow sprites
     const coreReveal = easeOutCubic(spiralT * 1.15);
     for (let i = 0; i < this.innerGlowSprites.length; i++) {
       const sp = this.innerGlowSprites[i];
@@ -1640,7 +2204,7 @@ export class ChristmasTreeScene {
 
     this.bgStarMat.uniforms.uTime.value = this.elapsed;
     this.floorMat.uniforms.uTime.value = this.elapsed;
-    this.floorMat.uniforms.uReveal.value = easeOutCubic(spiralT * 1.4);
+    this.floorMat.uniforms.uReveal.value = turntableReveal;
 
     this.ribbonMat.uniforms.uTime.value = this.elapsed;
     this.ribbonMat.uniforms.uSpiralProgress.value = spiralT;
@@ -1650,7 +2214,7 @@ export class ChristmasTreeScene {
     this.fairyMat.uniforms.uLightWave.value = lightWave;
     this.fairyMat.uniforms.uAudioEnergy.value = this.smoothEnergy;
 
-    // 4. Starlight Comet & Stardust Trail
+    // 5. Starlight Comet & Trail
     const rawSpiral = (this.elapsed - TIMELINE.SPIRAL_START) / (TIMELINE.SPIRAL_END - TIMELINE.SPIRAL_START);
     if (rawSpiral >= 0 && rawSpiral <= 1.03) {
       const pt = getHelixPoint(clamp(rawSpiral, 0, 1));
@@ -1704,14 +2268,30 @@ export class ChristmasTreeScene {
       );
     }
 
-    // 5. Blown-glass Ornaments cascade pop-in
+    // 6. Blown-glass Ornaments + 16 Hanging Luxury Gift Boxes + 5 Base Gift Boxes on Vinyl
     for (let i = 0; i < this.ornamentMeshes.length; i++) {
       const m = this.ornamentMeshes[i];
       const pop = easeOutBack((lightWave * 1.15 - m.userData.delay) / 0.25);
       m.scale.setScalar(Math.max(0.0001, pop * m.userData.baseScale));
     }
 
-    // 6. Crystalline 3D Tree-Topper Star
+    for (let i = 0; i < this.hangingGiftBoxes.length; i++) {
+      const b = this.hangingGiftBoxes[i];
+      const pop = easeOutBack((lightWave * 1.15 - b.userData.delay) / 0.28);
+      b.scale.setScalar(Math.max(0.0001, pop * b.userData.baseScale));
+      // Gentle natural suspended ornament pendulum sway!
+      const sway = Math.sin(this.elapsed * b.userData.swaySpeed + b.userData.swayPhase);
+      b.rotation.z = sway * (0.075 + this.smoothEnergy * 0.04);
+      b.rotation.x = Math.cos(this.elapsed * b.userData.swaySpeed * 0.7 + b.userData.swayPhase) * 0.05;
+    }
+
+    for (let i = 0; i < this.baseGiftBoxes.length; i++) {
+      const b = this.baseGiftBoxes[i];
+      const pop = easeOutBack((lightWave * 1.25 - b.userData.delay) / 0.32);
+      b.scale.setScalar(Math.max(0.0001, pop * b.userData.baseScale));
+    }
+
+    // 7. Crystalline 3D Tree-Topper Star
     const starElapsed = this.elapsed - TIMELINE.STAR_IGNITE;
     if (starElapsed > 0) {
       const pop = easeOutBack(starElapsed / 0.65);
@@ -1725,7 +2305,7 @@ export class ChristmasTreeScene {
       this.starLight.intensity = 0;
     }
 
-    // 7. Dynamic Physics Micro-Sparks
+    // 8. Dynamic Physics Micro-Sparks
     const lifeNormAttr = this.sparkGeo.attributes.aLifeNorm;
     const posAttr = this.sparkGeo.attributes.position;
     const sizeAttr = this.sparkGeo.attributes.aSize;
@@ -1751,7 +2331,7 @@ export class ChristmasTreeScene {
     colAttr.needsUpdate = true;
     lifeNormAttr.needsUpdate = true;
 
-    // 8. 6-Fold Crystalline Snowfall + Optical DOF Bokeh
+    // 9. 6-Fold Crystalline Snowfall + Optical DOF Bokeh
     const snowFade =
       this.snowMode === 'off'
         ? 0
@@ -1766,7 +2346,6 @@ export class ChristmasTreeScene {
     );
     this.snowMat.uniforms.uSpeedMul.value = this.snowMode === 'heavy' ? 1.46 : 1.0;
 
-    // Restrained audio-reactive bloom
     this.bloomPass.strength = 0.33 + this.smoothEnergy * 0.08;
   }
 }
